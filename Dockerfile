@@ -1,4 +1,4 @@
-# Stage 1: Build the application
+# Stage 1: Build Spring Boot application
 FROM maven:3.9-eclipse-temurin-17 AS build
 
 WORKDIR /app
@@ -6,10 +6,15 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn clean package -DskipTests
+RUN mvn clean package
 
-# Stage 2: Run the application
+# Stage 2: Run Spring Boot application
 FROM eclipse-temurin:17-jre
+
+RUN apt-get update && \
+    apt-get upgrade -y && \
+    rm -f /usr/bin/pebble && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
