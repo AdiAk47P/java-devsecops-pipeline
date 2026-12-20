@@ -1,0 +1,19 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      java: corretto17
+
+  pre_build:
+    commands:
+      - echo "Starting Java DevSecOps build"
+
+  build:
+    commands:
+      - mvn clean verify
+      - docker build -t devsecops-demo:build .
+
+  post_build:
+    commands:
+      - echo "Maven and Docker build completed"
