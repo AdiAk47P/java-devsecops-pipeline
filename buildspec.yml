@@ -1,19 +1,63 @@
 version: 0.2
 
+env:
+  shell: bash
+  variables:
+    AWS_REGION: "ap-southeast-2"
+    AWS_ACCOUNT_ID: "325013945851"
+    ECR_REPOSITORY: "devsecops-java-app"
+    TRIVY_VERSION: "0.77.0"
+
 phases:
+
   install:
     runtime-versions:
       java: corretto17
 
+    commands:
+      - echo "Installing Trivy security scanner"
+      - curl -fsSL "https://raw.githubusercontent.com/aquasecurity/trivy/v${TRIVY_VERSION}/contrib/install.sh" -o install-trivy.sh
+      - sh install-trivy.sh -b /usr/local/bin "v${TRIVY_VERSION}"
+      - trivy --version
+      - java -version
+      - mvn -version
+
   pre_build:
     commands:
-      - echo "Starting Java DevSecOps build"
+      - echo "Starting Java DevSecOps pipeline"
+
+      - echo "Running Maven build and tests"
+      - mvn clean verify
+
+      - echo "Preparing Docker image tag"
+      - export IMAGE_TAG=$(echo "$CODEBUILD_RESOLVED_SOURCE_VERSION" | cut -c 1-12)
+
+      - test -n "$IMAGE_TAG"
+
+      - export ECR_REGISTRY="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+      - export IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - echo "Docker image prepared"
 
   build:
     commands:
-      - mvn clean verify
-      - docker build -t devsecops-demo:build .
+      - echo "Building Docker image"
+      - docker build -t "$IMAGE_URI" .
+
+      - echo "Scanning Docker image using Trivy"
+      - trivy image --timeout 15m --exit-code 1 --severity HIGH,CRITICAL "$IMAGE_URI"
+
+      - echo "Security scan passed"
+
+      - echo "Authenticating to Amazon ECR"
+      - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+      - echo "Pushing approved Docker image"
+      - docker push "$IMAGE_URI"
+
+      - echo "Docker image pushed successfully"
 
   post_build:
     commands:
-      - echo "Maven and Docker build completed"
+      - echo "DevSecOps build process finished"
