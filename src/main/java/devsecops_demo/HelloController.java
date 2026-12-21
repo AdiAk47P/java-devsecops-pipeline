@@ -8,6 +8,6 @@ public class HelloController {
 
     @GetMapping("/hello")
     public String hello() {
-        return "Welcome to DevSecOps Pipeline Project!";
+        return "Welcome to Automated DevSecOps CI/CD Pipeline!";
     }
 }
